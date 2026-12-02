@@ -11,7 +11,9 @@ export function chromeFaviconUrl(pageUrl: string, size = 64): string | null {
 
 export function letterFor(title: string, url: string): string {
   const source = title.trim() || hostnameOf(url);
-  const ch = Array.from(source)[0] ?? '?';
+  // Skips punctuation such as the "[" of an IPv6 host.
+  const chars = Array.from(source);
+  const ch = chars.find((c) => /[\p{L}\p{N}]/u.test(c)) ?? chars[0] ?? '?';
   return ch.toUpperCase();
 }
 

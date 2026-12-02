@@ -47,6 +47,7 @@ function FolderTile(props: { data: AppData; folder: Folder; actions: GridActions
         class="tile-link"
         aria-label={t('folderLabel', folder.name, folder.shortcutIds.length)}
         aria-haspopup="dialog"
+        title={folder.name}
         onClick={() => actions.onOpenFolder(folder.id)}
         onKeyDown={(e) => {
           if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {

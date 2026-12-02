@@ -4,7 +4,7 @@ import { App } from '../../src/components/App';
 import { appData, initStore } from '../../src/store';
 import { LOCAL_DATA_KEY } from '../../src/storage/sync';
 import { setLanguage } from '../../src/lib/i18n';
-import { renameFolder, updateSettings } from '../../src/storage/ops';
+import { renameFolder, updateSettings, updateShortcut } from '../../src/storage/ops';
 import type { AppData } from '../../src/storage/schema';
 
 beforeAll(() => {
@@ -68,6 +68,40 @@ describe('App', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     const link = await within(panel()!).findByRole('link', { name: /HN/ });
     expect(link.getAttribute('href')).toBe('https://news.ycombinator.com/');
+  });
+
+  it('saves a local-server shortcut without a TLD', async () => {
+    await mount();
+    fireEvent.click(within(rootGrid()).getByRole('button', { name: 'Add shortcut' }));
+    const dialog = document.querySelector<HTMLElement>('dialog[open]')!;
+    fireEvent.input(within(dialog).getByLabelText(/^URL/), { target: { value: 'nas:5000' } });
+    fireEvent.input(within(dialog).getByLabelText('Name'), { target: { value: 'Synology' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    const link = await within(rootGrid()).findByRole('link', { name: /Synology/ });
+    expect(link.getAttribute('href')).toBe('http://nas:5000/');
+  });
+
+  it('shows full long names with a tooltip, in the grid and inside folders', async () => {
+    await mount();
+    const long = 'Company Intranet Expense Reports Dashboard';
+    const ytId = Object.values(appData.value!.shortcuts).find((s) => s.title === 'YouTube')!.id;
+    const work = rootFolders(appData.value!).find((f) => f.name === 'Work')!;
+    const inFolderId = work.shortcutIds[0];
+    await act(() => {
+      let d = updateShortcut(appData.value!, ytId, { title: long });
+      d = updateShortcut(d, inFolderId, { title: `${long} 2` });
+      appData.value = renameFolder(d, work.id, `${long} Folder`);
+    });
+    const link = within(rootGrid()).getByRole('link', { name: new RegExp(long) });
+    expect(link.querySelector('.tile-title')!.textContent).toBe(long);
+    expect(link.getAttribute('title')).toMatch(new RegExp(`^${long}\\n`));
+    const folder = folderTile(new RegExp(`^Folder ${long} Folder`));
+    expect(folder.getAttribute('title')).toBe(`${long} Folder`);
+    expect(folder.querySelector('.tile-title')!.textContent).toBe(`${long} Folder`);
+    fireEvent.click(folder);
+    const inner = await within(panel()!).findByRole('link', { name: new RegExp(`${long} 2`) });
+    expect(inner.querySelector('.tile-title')!.textContent).toBe(`${long} 2`);
+    expect(inner.getAttribute('title')).toMatch(new RegExp(`^${long} 2\\n`));
   });
 
   it('deletes a shortcut via the context menu and undoes it', async () => {
